@@ -1,0 +1,70 @@
+spring:
+  application:
+    name: techtide-stay
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/techtide}
+    username: ${DB_USERNAME:techtide}
+    password: ${DB_PASSWORD:techtide}
+    hikari:
+      maximum-pool-size: ${DB_POOL_SIZE:20}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: none
+  flyway:
+    enabled: true
+  mail:
+    host: ${SMTP_HOST:localhost}
+    port: ${SMTP_PORT:1025}
+    username: ${SMTP_USERNAME:}
+    password: ${SMTP_PASSWORD:}
+    properties:
+      mail.smtp.connectiontimeout: 5000
+      mail.smtp.timeout: 10000
+      mail.smtp.writetimeout: 10000
+
+server:
+  port: ${PORT:8080}
+  forward-headers-strategy: ${FORWARD_HEADERS_STRATEGY:none}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  health:
+    mail:
+      enabled: false
+
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+
+app:
+  brand-name: ${BRAND_NAME:TechTide Stay}
+  public-base-url: ${PUBLIC_BASE_URL:http://localhost:8080}
+  hosted-origins: ${HOSTED_ORIGINS:http://localhost:3000}
+  admin-origins: ${ADMIN_ORIGINS:http://localhost:3000}
+  encryption-master-key: ${ENCRYPTION_MASTER_KEY}
+  jwt:
+    secret: ${JWT_SECRET}
+    access-ttl: PT15M
+    refresh-ttl: P7D
+  rate-limit:
+    enabled: ${RATE_LIMIT_ENABLED:true}
+    login-per-minute: 10
+    hold-per-minute: 15
+    search-per-minute: 90
+  email:
+    from: ${EMAIL_FROM:no-reply@example.com}
+    resend-api-key: ${RESEND_API_KEY:}
+  payments:
+    stripe-base-url: ${STRIPE_BASE_URL:https://api.stripe.com}
+    paystack-base-url: ${PAYSTACK_BASE_URL:https://api.paystack.co}
+    auto-refund-on-sold-out: ${AUTO_REFUND_ON_SOLD_OUT:false}
+  channex:
+    base-url: ${CHANNEX_BASE_URL:https://staging.channex.io}
+    api-key: ${CHANNEX_API_KEY:}
+    webhook-secret: ${CHANNEX_WEBHOOK_SECRET:}
