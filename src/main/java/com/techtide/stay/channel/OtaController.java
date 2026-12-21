@@ -29,18 +29,18 @@ public class OtaController {
             @NotNull SyncMode syncMode, String importIcalUrl, String externalPropertyId, String externalRoomId,
             Boolean isEnabled) {}
 
-    /** A connection as returned by the API. */
+    /** A connection as returned by the API. {@code importIcalUrl} is masked; the real feed URL is never returned. */
     public record ConnectionView(UUID id, UUID roomTypeId, UUID roomUnitId, Channel channel, SyncMode syncMode,
             String importIcalUrl, String externalPropertyId, String externalRoomId, boolean isEnabled,
-            Instant lastSyncedAt, SyncStatus lastSyncStatus, String lastSyncError) {
+            Instant lastSyncedAt, SyncStatus lastSyncStatus, String lastSyncError, ConnectivityProvider provider) {
         /**
          * @param c connection entity
          * @return the API view of the connection
          */
         static ConnectionView of(OtaConnection c) {
             return new ConnectionView(c.getId(), c.getRoomTypeId(), c.getRoomUnitId(), c.getChannel(), c.getSyncMode(),
-                    c.getImportIcalUrl(), c.getExternalPropertyId(), c.getExternalRoomId(), c.isEnabled(),
-                    c.getLastSyncedAt(), c.getLastSyncStatus(), c.getLastSyncError());
+                    FeedUrlService.mask(c), c.getExternalPropertyId(), c.getExternalRoomId(), c.isEnabled(),
+                    c.getLastSyncedAt(), c.getLastSyncStatus(), c.getLastSyncError(), c.getProvider());
         }
     }
 
@@ -49,6 +49,7 @@ public class OtaController {
     private final RoomUnitRepository units;
     private final IcalSyncService sync;
     private final IcalFetcher fetcher;
+    private final FeedUrlService feedUrls;
     private final TransactionTemplate tx;
 
     /**
@@ -57,15 +58,17 @@ public class OtaController {
      * @param units       room unit data access
      * @param sync        iCal diff engine
      * @param fetcher     used to validate feed URLs
+     * @param feedUrls    encrypts feed URLs and produces masked display values
      * @param tx          programmatic transactions
      */
     public OtaController(OtaConnectionRepository connections, RoomTypeRepository roomTypes, RoomUnitRepository units,
-                         IcalSyncService sync, IcalFetcher fetcher, TransactionTemplate tx) {
+                         IcalSyncService sync, IcalFetcher fetcher, FeedUrlService feedUrls, TransactionTemplate tx) {
         this.connections = connections;
         this.roomTypes = roomTypes;
         this.units = units;
         this.sync = sync;
         this.fetcher = fetcher;
+        this.feedUrls = feedUrls;
         this.tx = tx;
     }
 
@@ -111,6 +114,7 @@ public class OtaController {
         c.setRoomUnitId(req.roomUnitId());
         c.setChannel(req.channel());
         c.setSyncMode(req.syncMode());
+        c.setProvider(req.syncMode() == SyncMode.ICAL ? ConnectivityProvider.ICAL : ConnectivityProvider.CHANNEX);
         fill(c, req);
         return ConnectionView.of(connections.save(c));
     }
@@ -175,14 +179,20 @@ public class OtaController {
      */
     private void fill(OtaConnection c, ConnectionRequest req) {
         if (c.getSyncMode() == SyncMode.ICAL) {
-            if (req.importIcalUrl() == null) {
-                throw ApiException.badRequest("importIcalUrl is required for ICAL connections");
+            String incoming = req.importIcalUrl();
+            boolean keepCurrent = incoming == null || incoming.isBlank() || feedUrls.isMask(c, incoming);
+            if (keepCurrent) {
+                // Clients receive a masked URL, so an edit that echoes it back means "leave the URL unchanged".
+                if (!feedUrls.has(c)) {
+                    throw ApiException.badRequest("importIcalUrl is required for ICAL connections");
+                }
+            } else {
+                fetcher.validate(incoming);
+                feedUrls.store(c, incoming);
             }
-            fetcher.validate(req.importIcalUrl());
         } else if (req.externalPropertyId() == null || req.externalRoomId() == null) {
             throw ApiException.badRequest("externalPropertyId and externalRoomId are required for CHANNEL_API connections");
         }
-        c.setImportIcalUrl(req.importIcalUrl());
         c.setExternalPropertyId(req.externalPropertyId());
         c.setExternalRoomId(req.externalRoomId());
         c.setEnabled(req.isEnabled() == null || req.isEnabled());

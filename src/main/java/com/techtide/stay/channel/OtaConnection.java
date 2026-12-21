@@ -41,6 +41,16 @@ public class OtaConnection {
     @Column(name = "import_ical_url")
     private String importIcalUrl;
 
+    @Column(name = "feed_url_encrypted")
+    private String feedUrlEncrypted;
+
+    @Column(name = "feed_url_hint")
+    private String feedUrlHint;
+
+    @Column(name = "provider")
+    @Enumerated(EnumType.STRING)
+    private ConnectivityProvider provider = ConnectivityProvider.ICAL;
+
     @Column(name = "external_property_id")
     private String externalPropertyId;
 
@@ -148,4 +158,22 @@ public class OtaConnection {
 
     /** @return the updated at */
     public Instant getUpdatedAt() { return updatedAt; }
+
+    /** @return the AES-GCM encrypted feed URL */
+    public String getFeedUrlEncrypted() { return feedUrlEncrypted; }
+
+    /** @param feedUrlEncrypted the encrypted feed URL to set */
+    public void setFeedUrlEncrypted(String feedUrlEncrypted) { this.feedUrlEncrypted = feedUrlEncrypted; }
+
+    /** @return the masked feed URL for display */
+    public String getFeedUrlHint() { return feedUrlHint; }
+
+    /** @param feedUrlHint the masked feed URL to set */
+    public void setFeedUrlHint(String feedUrlHint) { this.feedUrlHint = feedUrlHint; }
+
+    /** @return the connectivity provider */
+    public ConnectivityProvider getProvider() { return provider; }
+
+    /** @param provider the connectivity provider to set */
+    public void setProvider(ConnectivityProvider provider) { this.provider = provider; }
 }

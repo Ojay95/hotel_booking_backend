@@ -43,6 +43,7 @@ public class IcalSyncService {
     private final UnitCalendarService calendars;
     private final NotificationService notifications;
     private final IcalFetcher fetcher;
+    private final FeedUrlService feedUrls;
     private final IcalParser parser;
     private final JdbcTemplate jdbc;
     private final TransactionTemplate tx;
@@ -57,6 +58,7 @@ public class IcalSyncService {
      * @param calendars     busy-night calculation, for echo detection
      * @param notifications hotel alerts
      * @param fetcher       feed downloader
+     * @param feedUrls      decrypts stored feed URLs
      * @param parser        feed parser
      * @param jdbc          JDBC access for stored events
      * @param tx            programmatic transactions, so the download happens outside any transaction
@@ -64,7 +66,7 @@ public class IcalSyncService {
      */
     public IcalSyncService(OtaConnectionRepository connections, RoomTypeRepository roomTypes, RoomUnitRepository units,
             HotelRepository hotels, InventoryService inventory, UnitCalendarService calendars,
-            NotificationService notifications, IcalFetcher fetcher, IcalParser parser,
+            NotificationService notifications, IcalFetcher fetcher, FeedUrlService feedUrls, IcalParser parser,
             JdbcTemplate jdbc, TransactionTemplate tx, Clock clock) {
         this.connections = connections;
         this.roomTypes = roomTypes;
@@ -74,6 +76,7 @@ public class IcalSyncService {
         this.calendars = calendars;
         this.notifications = notifications;
         this.fetcher = fetcher;
+        this.feedUrls = feedUrls;
         this.parser = parser;
         this.jdbc = jdbc;
         this.tx = tx;
@@ -89,11 +92,11 @@ public class IcalSyncService {
      */
     public OtaConnection sync(UUID connectionId) {
         OtaConnection snapshot = connections.findById(connectionId).orElseThrow(() -> ApiException.notFound("Connection"));
-        if (snapshot.getSyncMode() != SyncMode.ICAL || !snapshot.isEnabled() || snapshot.getImportIcalUrl() == null) {
+        if (snapshot.getSyncMode() != SyncMode.ICAL || !snapshot.isEnabled() || !feedUrls.has(snapshot)) {
             throw ApiException.badRequest("Connection is not an enabled iCal import");
         }
         try {
-            byte[] ics = fetcher.fetch(snapshot.getImportIcalUrl());
+            byte[] ics = fetcher.fetch(feedUrls.plain(snapshot));
             Hotel hotel = hotels.findById(snapshot.getHotelId()).orElseThrow();
             ZoneId zone = ZoneId.of(hotel.getTimezone());
             LocalDate today = LocalDate.now(clock.withZone(zone));
